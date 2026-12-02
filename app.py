@@ -1,4 +1,3 @@
-
 import streamlit as st
 import pandas as pd
 import plotly.express as px
@@ -20,10 +19,14 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-@st.cache_data
 def load_data():
     df = pd.read_excel("du_lieu_kpi.xlsx")
-    df.columns = df.columns.str.strip()
+    # Tự động bỏ các cột trống hoàn toàn (nếu có)
+    df = df.dropna(axis=1, how='all')
+    # Ép chuẩn tên 7 cột đầu tiên theo đúng thứ tự A -> G
+    if len(df.columns) >= 7:
+        df = df.iloc[:, :7]
+        df.columns = ["Phòng ban", "Công việc", "Mã KPI", "Tên chỉ số KPI", "Đơn vị đo", "Mục tiêu chuẩn", "Trọng số (%)"]
     return df
 
 st.markdown('<p class="main-header">🎯 Hệ Thống Tra Cứu & Đánh Giá Danh Mục KPI</p>', unsafe_allow_html=True)
@@ -35,7 +38,7 @@ try:
     # Thanh bên (Sidebar) lọc dữ liệu
     with st.sidebar:
         st.header("🔍 Bộ lọc tìm kiếm")
-        danh_sach_pb = ["Tất cả phòng ban"] + list(df["Phòng ban"].unique())
+        danh_sach_pb = ["Tất cả phòng ban"] + list(df["Phòng ban"].dropna().unique())
         pb_chon = st.selectbox("Chọn Phòng ban:", danh_sach_pb)
         tu_khoa = st.text_input("Tìm nhanh tên công việc:", placeholder="VD: Sales, Content...")
         st.divider()
@@ -45,9 +48,9 @@ try:
     if pb_chon != "Tất cả phòng ban":
         df_loc = df_loc[df_loc["Phòng ban"] == pb_chon]
     if tu_khoa:
-        df_loc = df_loc[df_loc["Công việc"].str.contains(tu_khoa, case=False, na=False)]
+        df_loc = df_loc[df_loc["Công việc"].astype(str).str.contains(tu_khoa, case=False, na=False)]
 
-    danh_sach_cv = list(df_loc["Công việc"].unique())
+    danh_sach_cv = list(df_loc["Công việc"].dropna().unique())
 
     if not danh_sach_cv:
         st.warning("Không tìm thấy công việc phù hợp với từ khóa của bạn.")
@@ -67,6 +70,10 @@ try:
             phong_ban_hien_tai = ket_qua["Phòng ban"].iloc[0]
 
             st.subheader(f"2️⃣ Chi tiết danh mục KPI: {cv_chon} ({phong_ban_hien_tai})")
+
+            # Chuyển đổi cột số để tránh lỗi tính toán nếu Excel nhập dạng chữ
+            ket_qua["Trọng số (%)"] = pd.to_numeric(ket_qua["Trọng số (%)"], errors='coerce').fillna(0)
+            ket_qua["Mục tiêu chuẩn"] = pd.to_numeric(ket_qua["Mục tiêu chuẩn"], errors='coerce').fillna(0)
 
             tong_kpi = len(ket_qua)
             tong_trong_so = ket_qua["Trọng số (%)"].sum()
@@ -103,7 +110,7 @@ try:
                 )
 
                 bang_chinh_sua["Tỷ lệ hoàn thành (%)"] = (
-                    (bang_chinh_sua["Thực tế đạt được"] / bang_chinh_sua["Mục tiêu chuẩn"]) * 100
+                    (bang_chinh_sua["Thực tế đạt được"] / bang_chinh_sua["Mục tiêu chuẩn"].replace(0, 1)) * 100
                 ).round(1)
                 bang_chinh_sua["Điểm quy đổi (%)"] = (
                     (bang_chinh_sua["Tỷ lệ hoàn thành (%)"] * bang_chinh_sua["Trọng số (%)"]) / 100
@@ -151,3 +158,4 @@ except FileNotFoundError:
     st.error("⚠️ Chưa tìm thấy file 'du_lieu_kpi.xlsx'. Hãy đảm bảo file Excel nằm cùng thư mục với 'app.py'!")
 except Exception as e:
     st.error(f"Có lỗi xảy ra: {e}")
+    st.write("Danh sách tên cột hệ thống đang đọc được từ Excel của bạn:", list(pd.read_excel("du_lieu_kpi.xlsx").columns))
