@@ -22,7 +22,9 @@ st.markdown("""
 
 @st.cache_data
 def load_data():
-    return pd.read_excel("du_lieu_kpi.xlsx")
+    df = pd.read_excel("du_lieu_kpi.xlsx")
+    df.columns = df.columns.str.strip()
+    return df
 
 st.markdown('<p class="main-header">🎯 Hệ Thống Tra Cứu & Đánh Giá Danh Mục KPI</p>', unsafe_allow_html=True)
 st.markdown('<p class="sub-header">Chọn phòng ban và nhấp trực tiếp vào vị trí công việc để xem tiêu chuẩn đánh giá</p>', unsafe_allow_html=True)
